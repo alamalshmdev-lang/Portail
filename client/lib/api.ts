@@ -63,8 +63,8 @@ export interface Member {
 export async function fetchReports(): Promise<Report[]> {
   try {
     const { data, error } = await supabase
-      .from('reports')
-      .select('id, title, location, time, objective, participants_boys, participants_girls, leaders_count, responsible, category, beneficiary, description_original, description_reformulated, evaluation_positive, evaluation_negative, recommendations, pdf_url, created_at, updated_at')
+      .from('daily_camp_reports')
+      .select('*')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -85,8 +85,8 @@ export async function fetchReports(): Promise<Report[]> {
 export async function fetchReportById(id: string): Promise<Report | null> {
   try {
     const { data, error } = await supabase
-      .from('reports')
-      .select('id, title, location, time, objective, participants_boys, participants_girls, leaders_count, responsible, category, beneficiary, description_original, description_reformulated, evaluation_positive, evaluation_negative, recommendations, pdf_url, created_at, updated_at')
+      .from('daily_camp_reports')
+      .select('*')
       .eq('id', id)
       .single();
 
@@ -108,7 +108,7 @@ export async function fetchReportById(id: string): Promise<Report | null> {
 export async function fetchReportsByCategory(category: string): Promise<Report[]> {
   try {
     const { data, error } = await supabase
-      .from('reports')
+      .from('daily_camp_reports')
       .select('*')
       .eq('category', category)
       .order('created_at', { ascending: false });
@@ -131,7 +131,7 @@ export async function fetchReportsByCategory(category: string): Promise<Report[]
 export async function fetchReportsSummary(): Promise<Report[]> {
   try {
     const { data, error } = await supabase
-      .from('reports_summary')
+      .from('daily_camp_reports')
       .select('*')
       .order('created_at', { ascending: false });
 
