@@ -83,13 +83,15 @@ export default function Reports() {
     };
   }, []);
 
-  const filteredReports = reports.filter(
-    (report) =>
-      (report.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (report.location || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (report.category || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (report.responsible || '').toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredReports = Array.isArray(reports)
+    ? reports.filter(
+        (report) =>
+          (report.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (report.location || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (report.category || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (report.responsible || '').toLowerCase().includes(searchTerm.toLowerCase())
+      )
+    : [];
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -117,7 +119,7 @@ export default function Reports() {
           التقارير المسجلة
         </h1>
         <p className="text-gray-600">
-          {filteredReports.length} تقرير{filteredReports.length !== 1 ? '' : ''} في المجموع
+          {filteredReports?.length || 0} تقرير في المجموع
         </p>
       </div>
 
