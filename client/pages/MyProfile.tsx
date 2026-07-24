@@ -11,8 +11,8 @@ interface MemberProfile {
   birth_date: string;
   age: number;
   gender: string;
-  patrol_name: string;
-  role_name: string;
+  patrol_id: number;
+  role_id: number;
   is_high_patrol: boolean;
   user_phone: string;
   guardian_first_name: string;
@@ -30,9 +30,21 @@ interface MemberProfile {
   updated_at: string;
 }
 
+interface PatrolInfo {
+  id: number;
+  name: string;
+}
+
+interface RoleInfo {
+  id: number;
+  name: string;
+}
+
 export default function MyProfile() {
   const { user } = useAuth();
   const [profile, setProfile] = useState<MemberProfile | null>(null);
+  const [patrol, setPatrol] = useState<PatrolInfo | null>(null);
+  const [role, setRole] = useState<RoleInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState<"personal" | "guardian" | "documents">("personal");
@@ -41,7 +53,6 @@ export default function MyProfile() {
     const fetchProfile = async () => {
       try {
         if (!user?.id) {
-          // Essayer de récupérer par generated_id si id n'existe pas
           const generatedId = user?.generated_id;
           if (!generatedId) {
             setError("Utilisateur non authentifié");
@@ -62,10 +73,30 @@ export default function MyProfile() {
           }
 
           setProfile(data as MemberProfile);
+          
+          // Fetch patrol name
+          if (data.patrol_id) {
+            const { data: patrolData } = await supabase
+              .from("patrols")
+              .select("id, name")
+              .eq("id", data.patrol_id)
+              .single();
+            if (patrolData) setPatrol(patrolData as PatrolInfo);
+          }
+
+          // Fetch role name
+          if (data.role_id) {
+            const { data: roleData } = await supabase
+              .from("roles")
+              .select("id, name")
+              .eq("id", data.role_id)
+              .single();
+            if (roleData) setRole(roleData as RoleInfo);
+          }
+
           return;
         }
 
-        // Récupérer le profil complet depuis la table users
         const { data, error: supabaseError } = await supabase
           .from("users")
           .select("*")
@@ -79,6 +110,26 @@ export default function MyProfile() {
         }
 
         setProfile(data as MemberProfile);
+
+        // Fetch patrol name
+        if (data.patrol_id) {
+          const { data: patrolData } = await supabase
+            .from("patrols")
+            .select("id, name")
+            .eq("id", data.patrol_id)
+            .single();
+          if (patrolData) setPatrol(patrolData as PatrolInfo);
+        }
+
+        // Fetch role name
+        if (data.role_id) {
+          const { data: roleData } = await supabase
+            .from("roles")
+            .select("id, name")
+            .eq("id", data.role_id)
+            .single();
+          if (roleData) setRole(roleData as RoleInfo);
+        }
       } catch (err) {
         console.error("Erreur:", err);
         setError("Erreur lors du chargement");
@@ -178,11 +229,11 @@ export default function MyProfile() {
             <div className="space-y-3">
               <div>
                 <p className="text-xs text-gray-500 uppercase">الدورية</p>
-                <p className="text-lg font-semibold">{profile.patrol_name || "N/A"}</p>
+                <p className="text-lg font-semibold">{patrol?.name || "N/A"}</p>
               </div>
               <div>
                 <p className="text-xs text-gray-500 uppercase">الدور</p>
-                <p className="text-lg font-semibold">{profile.role_name || "N/A"}</p>
+                <p className="text-lg font-semibold">{role?.name || "N/A"}</p>
               </div>
               <div>
                 <p className="text-xs text-gray-500 uppercase">الدورية العليا</p>
