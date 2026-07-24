@@ -3,11 +3,17 @@ export default function Footer() {
   return (
     <footer className="bg-black text-white py-12 mt-auto">
       <div className="container mx-auto px-4">
-        {/* Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
           {/* About */}
           <div>
-            <h3 className="text-lg font-bold mb-4">📋 SHM</h3>
+            <div className="flex items-center gap-3 mb-4">
+              <img
+                src="https://cdn.builder.io/api/v1/image/assets%2F1f75f54747b54e29825eb23fdf70cfc1%2Fa8caeb8f3ae14cfe9ddb9534cad38297?format=webp&width=800&height=1200"
+                alt="شعار الكشافة الحسنية"
+                className="w-10 h-10 flex-shrink-0"
+              />
+              <h3 className="text-lg font-bold">الكشافة الحسنية</h3>
+            </div>
             <p className="text-gray-400 text-sm">
               Plateforme de gestion et supervision pour les chefs du Scoutisme Hassani Marocain.
             </p>
