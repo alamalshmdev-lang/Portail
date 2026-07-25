@@ -4,24 +4,27 @@ import { Search, Eye, Download } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import Layout from '../components/Layout';
 
+interface Patrol {
+  id: number;
+  name: string;
+}
+
 interface Report {
   id: string;
-  title: string | null;
-  location: string | null;
-  time: string | null;
-  objective: string | null;
-  responsible: string | null;
-  category: string | null;
-  beneficiary: string | null;
-  description_original: string | null;
-  description_reformulated: string | null;
-  pdf_url: string | null;
+  patrol_id: number;
+  report_date: string;
+  morning_program_rating: string | null;
+  evening_program_rating: string | null;
+  night_program_rating: string | null;
+  nutrition_rating: string | null;
+  relationships_rating: string | null;
+  general_notes: string | null;
   created_at: string;
 }
 
 export default function Reports() {
   const navigate = useNavigate();
-  const [reports, setReports] = useState<Report[]>([]);
+  const [reports, setReports] = useState<(Report & { patrol_name: string })[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -32,23 +35,45 @@ export default function Reports() {
         setIsLoading(true);
         setError(null);
         console.log('[DEBUG] Fetching reports from Supabase...');
-        const { data, error } = await supabase
+        
+        const { data, error: queryError } = await supabase
           .from('daily_camp_reports')
           .select('*')
           .order('created_at', { ascending: false });
 
-        console.log('[DEBUG] Reports response - data:', data, 'error:', error);
+        console.log('[DEBUG] Reports response - data:', data, 'error:', queryError);
 
-        if (error) {
-          const errorMsg = `[${error.code}] ${error.message}`;
+        if (queryError) {
+          const errorMsg = `[${queryError.code}] ${queryError.message}`;
           console.error('[ERROR] Supabase error:', errorMsg);
           setError(errorMsg);
-          throw error;
+          throw queryError;
         }
 
-        setReports(data || []);
-      } catch (error) {
-        const msg = error instanceof Error ? error.message : 'Erreur inconnue';
+        // Fetch patrol names for each report
+        if (data && data.length > 0) {
+          const patrolIds = [...new Set(data.map((r) => r.patrol_id))];
+          const { data: patrols, error: patrolError } = await supabase
+            .from('patrols')
+            .select('id, name')
+            .in('id', patrolIds);
+
+          if (patrolError) {
+            console.error('[ERROR] Failed to fetch patrols:', patrolError);
+          }
+
+          const patrolMap = new Map((patrols || []).map((p) => [p.id, p.name]));
+          const reportsWithNames = data.map((r) => ({
+            ...r,
+            patrol_name: patrolMap.get(r.patrol_id) || 'Douriya inconnue',
+          }));
+
+          setReports(reportsWithNames);
+        } else {
+          setReports([]);
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Erreur inconnue';
         console.error('[ERROR] Failed to fetch reports:', msg);
         setError(`Erreur lors du chargement des rapports: ${msg}`);
       } finally {
@@ -66,12 +91,14 @@ export default function Reports() {
         { event: '*', schema: 'public', table: 'daily_camp_reports' },
         (payload) => {
           if (payload.eventType === 'INSERT') {
-            setReports((prev) => [payload.new as Report, ...prev]);
+            console.log('[DEBUG] New report inserted:', payload.new);
+            // Re-fetch to get patrol name
+            fetchReports();
           } else if (payload.eventType === 'UPDATE') {
-            setReports((prev) =>
-              prev.map((r) => (r.id === payload.new.id ? (payload.new as Report) : r))
-            );
+            console.log('[DEBUG] Report updated:', payload.new);
+            fetchReports();
           } else if (payload.eventType === 'DELETE') {
+            console.log('[DEBUG] Report deleted:', payload.old);
             setReports((prev) => prev.filter((r) => r.id !== payload.old.id));
           }
         }
@@ -86,10 +113,9 @@ export default function Reports() {
   const filteredReports = Array.isArray(reports)
     ? reports.filter(
         (report) =>
-          (report.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-          (report.location || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-          (report.category || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-          (report.responsible || '').toLowerCase().includes(searchTerm.toLowerCase())
+          (report.patrol_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (report.report_date || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (report.general_notes || '').toLowerCase().includes(searchTerm.toLowerCase())
       )
     : [];
 
@@ -99,8 +125,6 @@ export default function Reports() {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
     });
   };
 
@@ -116,7 +140,7 @@ export default function Reports() {
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-l from-red-600 to-purple-600 bg-clip-text text-transparent mb-2">
-          التقارير المسجلة
+          التقارير اليومية
         </h1>
         <p className="text-gray-600">
           {filteredReports?.length || 0} تقرير في المجموع
@@ -129,7 +153,7 @@ export default function Reports() {
           <Search className="absolute left-3 top-3 text-gray-400" size={20} />
           <input
             type="text"
-            placeholder="البحث بالعنوان أو الموقع أو النوع..."
+            placeholder="البحث بالدورية أو التاريخ أو الملاحظات..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-600"
@@ -157,60 +181,68 @@ export default function Reports() {
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex-1">
                     <h3 className="text-lg font-semibold text-gray-900">
-                      {report.title || 'تقرير بدون عنوان'}
+                      {report.patrol_name || 'دورية غير معروفة'}
                     </h3>
-                    <div className="flex gap-4 mt-2 text-sm text-gray-600 flex-wrap">
-                      {report.location && (
-                        <span className="inline-block px-3 py-1 bg-blue-100 text-blue-700 rounded-full">
-                          📍 {report.location}
-                        </span>
-                      )}
-                      {report.category && (
-                        <span className="inline-block px-3 py-1 bg-green-100 text-green-700 rounded-full">
-                          🏷️ {report.category}
-                        </span>
-                      )}
-                    </div>
+                    <p className="text-sm text-gray-600 mt-1">
+                      📅 {formatDate(report.report_date)}
+                    </p>
                   </div>
                   <time className="text-xs text-gray-500 whitespace-nowrap ml-4">
-                    {formatDate(report.created_at)}
+                    {new Date(report.created_at).toLocaleDateString('ar-MA')}
                   </time>
                 </div>
+
+                {/* Ratings Summary */}
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mb-4">
+                  {report.morning_program_rating && (
+                    <span className="text-xs px-2 py-1 bg-blue-100 text-blue-700 rounded">
+                      🌅 {report.morning_program_rating}
+                    </span>
+                  )}
+                  {report.evening_program_rating && (
+                    <span className="text-xs px-2 py-1 bg-orange-100 text-orange-700 rounded">
+                      🌆 {report.evening_program_rating}
+                    </span>
+                  )}
+                  {report.night_program_rating && (
+                    <span className="text-xs px-2 py-1 bg-indigo-100 text-indigo-700 rounded">
+                      🌙 {report.night_program_rating}
+                    </span>
+                  )}
+                  {report.nutrition_rating && (
+                    <span className="text-xs px-2 py-1 bg-green-100 text-green-700 rounded">
+                      🍽️ {report.nutrition_rating}
+                    </span>
+                  )}
+                  {report.relationships_rating && (
+                    <span className="text-xs px-2 py-1 bg-pink-100 text-pink-700 rounded">
+                      💬 {report.relationships_rating}
+                    </span>
+                  )}
+                </div>
+
+                {/* General Notes */}
                 <p className="text-gray-600 text-sm line-clamp-2 mb-4">
-                  {report.description_reformulated || report.description_original || report.objective || 'لا يوجد وصف متاح'}
+                  {report.general_notes || 'لا توجد ملاحظات'}
                 </p>
-                <div className="flex justify-end gap-2">
+
+                {/* Action Button */}
+                <div className="flex justify-end">
                   <button
                     onClick={() => navigate(`/reports/${report.id}`)}
                     className="flex items-center gap-2 px-3 py-2 text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                    title="عرض المزيد"
+                    title="عرض التفاصيل"
                   >
                     <Eye size={18} />
-                    <span>عرض المزيد</span>
+                    <span>عرض التفاصيل</span>
                   </button>
-                  {report.pdf_url && (
-                    <button
-                      onClick={() => {
-                        const link = document.createElement('a');
-                        link.href = report.pdf_url!;
-                        link.download = `تقرير-${report.id}.pdf`;
-                        document.body.appendChild(link);
-                        link.click();
-                        document.body.removeChild(link);
-                      }}
-                      className="p-2 text-green-600 hover:bg-green-50 rounded transition-colors"
-                      title="تحميل PDF"
-                    >
-                      <Download size={18} />
-                    </button>
-                  )}
                 </div>
               </div>
             ))
           ) : (
             <div className="bg-white rounded-lg shadow-md px-6 py-12 text-center">
               <p className="text-gray-500 text-sm">
-                {searchTerm ? 'لم يتم العثور على تقارير تطابق بحثك' : 'لا توجد تقارير مسجلة'}
+                {searchTerm ? 'لم يتم العثور على تقارير تطابق البحث' : 'لا توجد تقارير مسجلة'}
               </p>
             </div>
           )}
