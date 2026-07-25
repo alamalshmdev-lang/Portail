@@ -6,46 +6,43 @@ import Layout from '../components/Layout';
 
 interface Report {
   id: string;
-  title: string | null;
+  created_by: string;
+  report_date: string;
   location: string | null;
-  time: string | null;
-  objective: string | null;
-  participants_boys: number | null;
-  participants_girls: number | null;
+  patrol_stage: string | null;
+  members_count: number | null;
   leaders_count: number | null;
-  responsible: string | null;
-  category: string | null;
-  beneficiary: string | null;
-  description_original: string | null;
-  description_reformulated: string | null;
-  evaluation_positive: string | null;
-  evaluation_negative: string | null;
+  activities: string | null;
+  objectives: string | null;
+  full_report: string;
   recommendations: string | null;
   pdf_url: string | null;
+  status: string;
   created_at: string;
+  updated_at: string;
+}
+
+interface User {
+  id: string;
+  first_name: string;
+  last_name: string;
 }
 
 const fields: { key: keyof Report; label: string }[] = [
+  { key: 'report_date', label: 'تاريخ التقرير' },
   { key: 'location', label: 'الموقع' },
-  { key: 'time', label: 'الوقت' },
-  { key: 'objective', label: 'الهدف' },
-  { key: 'participants_boys', label: 'عدد المشاركين (ذكور)' },
-  { key: 'participants_girls', label: 'عدد المشاركات (إناث)' },
+  { key: 'patrol_stage', label: 'مرحلة الكشافة' },
+  { key: 'members_count', label: 'عدد الأعضاء' },
   { key: 'leaders_count', label: 'عدد القادة' },
-  { key: 'responsible', label: 'المسؤول' },
-  { key: 'category', label: 'التصنيف' },
-  { key: 'beneficiary', label: 'المستفيد' },
-  { key: 'description_original', label: 'الوصف الأصلي' },
-  { key: 'description_reformulated', label: 'الوصف المعاد صياغته' },
-  { key: 'evaluation_positive', label: 'الجوانب الإيجابية' },
-  { key: 'evaluation_negative', label: 'الجوانب السلبية' },
+  { key: 'activities', label: 'الأنشطة' },
+  { key: 'objectives', label: 'الأهداف' },
   { key: 'recommendations', label: 'التوصيات' },
 ];
 
 export default function ReportDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [report, setReport] = useState<Report | null>(null);
+  const [report, setReport] = useState<(Report & { creator_name: string }) | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +57,7 @@ export default function ReportDetails() {
         console.log('[DEBUG] Fetching report with ID:', id);
 
         const { data, error: queryError } = await supabase
-          .from('daily_camp_reports')
+          .from('reports')
           .select('*')
           .eq('id', id)
           .maybeSingle();
@@ -77,7 +74,21 @@ export default function ReportDetails() {
           return;
         }
 
-        setReport(data as Report);
+        // Fetch creator name
+        const { data: user } = await supabase
+          .from('users')
+          .select('first_name, last_name')
+          .eq('id', data.created_by)
+          .maybeSingle();
+
+        const creatorName = user
+          ? `${user.first_name} ${user.last_name}`
+          : 'مستخدم غير معروف';
+
+        setReport({
+          ...data,
+          creator_name: creatorName,
+        });
       } catch (fetchError) {
         const message = fetchError instanceof Error ? fetchError.message : 'خطأ غير معروف';
         setError(`خطأ في تحميل التقرير: ${message}`);
@@ -109,8 +120,36 @@ export default function ReportDetails() {
     }
   };
 
-  const formatValue = (value: Report[keyof Report]) => 
-    value === null || value === '' ? '—' : String(value);
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('ar-MA', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+  const formatValue = (value: Report[keyof Report]) =>
+    value === null || value === '' || value === 0 ? '—' : String(value);
+
+  const getStatusColor = (status: string) => {
+    const colors: Record<string, string> = {
+      draft: 'bg-gray-100 text-gray-700',
+      submitted: 'bg-blue-100 text-blue-700',
+      approved: 'bg-green-100 text-green-700',
+      rejected: 'bg-red-100 text-red-700',
+    };
+    return colors[status] || colors.draft;
+  };
+
+  const statusLabels: Record<string, string> = {
+    draft: 'مسودة',
+    submitted: 'مرسل',
+    approved: 'موافق عليه',
+    rejected: 'مرفوض',
+  };
 
   return (
     <Layout currentPage="reports">
@@ -151,11 +190,19 @@ export default function ReportDetails() {
         <article className="bg-white rounded-lg shadow-md p-8 border-r-4 border-purple-600 pb-20">
           <div className="mb-6 flex flex-col md:flex-row md:items-start md:justify-between gap-4 border-b border-gray-200 pb-6">
             <div>
-              <h1 className="text-3xl font-bold text-gray-900 mb-2">
-                {report.title || 'تقرير بدون عنوان'}
-              </h1>
+              <div className="flex items-center gap-3 mb-2">
+                <h1 className="text-3xl font-bold text-gray-900">
+                  {report.objectives || 'تقرير بدون عنوان'}
+                </h1>
+                <span className={`text-sm px-3 py-1 rounded ${getStatusColor(report.status)}`}>
+                  {statusLabels[report.status] || report.status}
+                </span>
+              </div>
               <p className="text-sm text-gray-500">
-                تم الإنشاء: {new Date(report.created_at).toLocaleString('ar-MA')}
+                بقلم: <span className="font-semibold">{report.creator_name}</span>
+              </p>
+              <p className="text-sm text-gray-500 mt-1">
+                تم الإنشاء: {formatDate(report.created_at)}
               </p>
             </div>
 
@@ -182,20 +229,39 @@ export default function ReportDetails() {
             )}
           </div>
 
-          <dl className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {fields.map((field) => (
-              <div key={field.key}>
-                <dt className="text-sm font-medium text-gray-500">{field.label}</dt>
-                <dd className="mt-1 text-gray-900 whitespace-pre-line break-words">
-                  {formatValue(report[field.key])}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          {/* Full Report Content */}
+          <section className="mb-8">
+            <h2 className="text-xl font-bold text-gray-800 mb-4">التقرير الكامل</h2>
+            <div className="bg-gray-50 rounded-lg p-6 whitespace-pre-line text-gray-700">
+              {report.full_report}
+            </div>
+          </section>
+
+          {/* Details Grid */}
+          <section className="mb-8">
+            <h2 className="text-xl font-bold text-gray-800 mb-4">المعلومات التفصيلية</h2>
+            <dl className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {fields.map((field) => {
+                const value = report[field.key];
+                // Skip displaying empty values
+                if (value === null || value === '' || value === 0) {
+                  return null;
+                }
+                return (
+                  <div key={field.key}>
+                    <dt className="text-sm font-medium text-gray-500 mb-1">{field.label}</dt>
+                    <dd className="text-gray-900 whitespace-pre-line break-words">
+                      {formatValue(value)}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </section>
 
           {!report.pdf_url && (
             <p className="mt-8 p-4 bg-gray-50 rounded-lg text-gray-500 text-center">
-              لا يوجد رابط PDF متاح لهذا التقرير.
+              لا يوجد ملف PDF متاح لهذا التقرير.
             </p>
           )}
         </article>
