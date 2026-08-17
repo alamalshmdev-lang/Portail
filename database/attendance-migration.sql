@@ -51,7 +51,23 @@ BEGIN
          AND attname = 'date'
          AND NOT attisdropped
     ) THEN
-      RAISE EXCEPTION 'Incompatible sessions table: required column sessions.date is missing; no existing column was modified';
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_attribute
+         WHERE attrelid = 'public.sessions'::regclass
+           AND attname = 'date_time'
+           AND NOT attisdropped
+      ) THEN
+        RAISE EXCEPTION 'Incompatible sessions table: required column sessions.date is missing and no compatible date_time column exists';
+      END IF;
+
+      ALTER TABLE public.sessions ADD COLUMN date date;
+      UPDATE public.sessions SET date = date_time::date WHERE date IS NULL;
+
+      IF EXISTS (SELECT 1 FROM public.sessions WHERE date IS NULL) THEN
+        RAISE EXCEPTION 'Incompatible sessions table: sessions.date could not be populated from date_time';
+      END IF;
+
+      ALTER TABLE public.sessions ALTER COLUMN date SET NOT NULL;
     END IF;
 
     IF NOT EXISTS (
@@ -60,7 +76,8 @@ BEGIN
          AND attname = 'is_open'
          AND NOT attisdropped
     ) THEN
-      RAISE EXCEPTION 'Incompatible sessions table: required column sessions.is_open is missing; no existing column was modified';
+      ALTER TABLE public.sessions
+        ADD COLUMN is_open boolean NOT NULL DEFAULT true;
     END IF;
   END IF;
 
