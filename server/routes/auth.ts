@@ -164,14 +164,16 @@ export const handleLogin: RequestHandler = async (req, res) => {
       });
     }
 
-    // Query users table to find user with matching first_name, last_name and generated_id
-    const { data, error } = await getSupabaseAdminClient()
+    // Compare normalized values so legacy rows containing accidental spaces remain usable.
+    const { data: candidates, error } = await getSupabaseAdminClient()
       .from("users")
-      .select("id, generated_id, first_name, last_name, user_phone, gender, password")
-      .eq("first_name", normalizedFirstName)
-      .eq("last_name", normalizedLastName)
-      .eq("generated_id", normalizedGeneratedId)
-      .single();
+      .select("id, generated_id, first_name, last_name, user_phone, gender, password");
+
+    const data = candidates?.find((candidate) =>
+      normalizeIdentifier(candidate.first_name) === normalizedFirstName
+      && normalizeIdentifier(candidate.last_name) === normalizedLastName
+      && normalizeIdentifier(candidate.generated_id) === normalizedGeneratedId
+    );
 
     if (error || !data) {
       console.error("Login error - user not found:", error);
@@ -234,11 +236,13 @@ export const handleGetProfile: RequestHandler = async (req, res) => {
       return res.status(400).json({ error: "Generated ID is required" });
     }
 
-    const { data, error } = await getSupabaseAdminClient()
+    const { data: candidates, error } = await getSupabaseAdminClient()
       .from("users")
-      .select("id, generated_id, first_name, last_name, user_phone, gender")
-      .eq("generated_id", normalizedGeneratedId)
-      .single();
+      .select("id, generated_id, first_name, last_name, user_phone, gender");
+
+    const data = candidates?.find((candidate) =>
+      normalizeIdentifier(candidate.generated_id) === normalizedGeneratedId
+    );
 
     if (error || !data) {
       return res.status(404).json({ error: "User not found" });
