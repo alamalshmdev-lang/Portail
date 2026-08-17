@@ -12,6 +12,8 @@ import {
   FilePlus,
   Settings,
   Users,
+  ClipboardCheck,
+  ScanLine,
 } from "lucide-react";
 
 export default function Sidebar() {
@@ -49,6 +51,18 @@ export default function Sidebar() {
       icon: Users,
       path: "/sessions",
       color: "text-purple-600",
+    },
+    {
+      label: "الحضور",
+      icon: ClipboardCheck,
+      path: "/attendance",
+      color: "text-emerald-600",
+    },
+    {
+      label: "تسجيل الحضور",
+      icon: ScanLine,
+      path: "/attendance-check-in",
+      color: "text-cyan-600",
     },
     {
       label: "صناديق الأفكار",

@@ -23,6 +23,8 @@ import Ideas from "./pages/Ideas";
 import Account from "./pages/Account";
 import MyProfile from "./pages/MyProfile";
 import Sessions from "./pages/Sessions";
+import Attendance from "./pages/Attendance";
+import AttendanceCheckIn from "./pages/AttendanceCheckIn";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -120,6 +122,22 @@ const App = () => (
                 element={
                   <ProtectedLayout>
                     <Sessions />
+                  </ProtectedLayout>
+                }
+              />
+              <Route
+                path="/attendance"
+                element={
+                  <ProtectedLayout>
+                    <Attendance />
+                  </ProtectedLayout>
+                }
+              />
+              <Route
+                path="/attendance-check-in"
+                element={
+                  <ProtectedLayout>
+                    <AttendanceCheckIn />
                   </ProtectedLayout>
                 }
               />

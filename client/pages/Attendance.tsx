@@ -1,0 +1,160 @@
+import { useMemo, useState } from "react";
+import { CalendarDays, CheckCircle2, ClipboardCheck, Filter, UserX } from "lucide-react";
+import Layout from "@/components/Layout";
+
+type AttendanceStatus = "present" | "absent";
+type AttendanceFilter = "all" | AttendanceStatus;
+
+interface AttendanceRecord {
+  id: string;
+  date: string;
+  sessionName: string;
+  status: AttendanceStatus;
+}
+
+const mockAttendance: AttendanceRecord[] = [
+  { id: "1", date: "2026-03-14", sessionName: "الحصة الأسبوعية", status: "present" },
+  { id: "2", date: "2026-03-07", sessionName: "ورشة المهارات الكشفية", status: "present" },
+  { id: "3", date: "2026-02-28", sessionName: "الحصة الأسبوعية", status: "absent" },
+  { id: "4", date: "2026-02-21", sessionName: "نشاط خدمة المجتمع", status: "present" },
+  { id: "5", date: "2026-02-14", sessionName: "الحصة الأسبوعية", status: "present" },
+  { id: "6", date: "2026-02-07", sessionName: "تدريب القيادة", status: "absent" },
+];
+
+const summaryCards = [
+  { label: "إجمالي الحصص", value: "24", icon: CalendarDays, color: "text-purple-600", background: "bg-purple-50" },
+  { label: "الحضور", value: "20", icon: CheckCircle2, color: "text-emerald-600", background: "bg-emerald-50" },
+  { label: "الغياب", value: "4", icon: UserX, color: "text-red-600", background: "bg-red-50" },
+  { label: "نسبة الحضور", value: "83%", icon: ClipboardCheck, color: "text-blue-600", background: "bg-blue-50" },
+];
+
+const formatDate = (date: string) =>
+  new Intl.DateTimeFormat("ar-MA", { dateStyle: "long" }).format(new Date(`${date}T00:00:00`));
+
+export default function Attendance() {
+  const [period, setPeriod] = useState("");
+  const [filter, setFilter] = useState<AttendanceFilter>("all");
+
+  const filteredRecords = useMemo(
+    () =>
+      mockAttendance.filter((record) => {
+        const matchesPeriod = !period || record.date.startsWith(period);
+        const matchesStatus = filter === "all" || record.status === filter;
+        return matchesPeriod && matchesStatus;
+      }),
+    [filter, period],
+  );
+
+  return (
+    <Layout>
+      <div className="space-y-6" dir="rtl">
+        <header className="text-center">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-scout-purple to-red-600 text-white shadow-lg">
+            <ClipboardCheck size={28} />
+          </div>
+          <h1 className="text-3xl font-bold text-gray-800">الحضور</h1>
+          <p className="mt-2 text-gray-600">تابع سجل حضورك في حصص الكشافة الحسنية</p>
+        </header>
+
+        <section className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4" aria-label="ملخص الحضور">
+          {summaryCards.map(({ label, value, icon: Icon, color, background }) => (
+            <div key={label} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-100 md:p-5">
+              <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${background} ${color}`}>
+                <Icon size={21} />
+              </div>
+              <p className="text-sm font-semibold text-gray-500">{label}</p>
+              <p className={`mt-1 text-2xl font-bold ${color}`}>{value}</p>
+            </div>
+          ))}
+        </section>
+
+        <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-100 md:p-6">
+          <div className="mb-5 flex items-center gap-2">
+            <Filter className="text-scout-purple" size={20} />
+            <h2 className="text-lg font-bold text-gray-800">تصفية سجل الحضور</h2>
+          </div>
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div className="w-full md:max-w-xs">
+              <label htmlFor="attendance-period" className="mb-2 block text-sm font-semibold text-gray-700">الفترة</label>
+              <input
+                id="attendance-period"
+                type="month"
+                value={period}
+                onChange={(event) => setPeriod(event.target.value)}
+                className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-gray-700 outline-none transition focus:border-scout-purple focus:ring-2 focus:ring-purple-100"
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                ["all", "جميع الحصص"],
+                ["present", "الحضور"],
+                ["absent", "الغياب"],
+              ] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setFilter(value)}
+                  className={`rounded-xl px-3 py-2.5 text-sm font-bold transition ${filter === value ? "bg-scout-purple text-white shadow-md" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-100">
+          <div className="flex items-center justify-between border-b border-gray-100 px-4 py-4 md:px-6">
+            <h2 className="text-lg font-bold text-gray-800">سجل الحضور</h2>
+            <span className="text-sm text-gray-500">{filteredRecords.length} حصة</span>
+          </div>
+          {filteredRecords.length === 0 ? (
+            <div className="px-6 py-14 text-center">
+              <ClipboardCheck className="mx-auto mb-4 text-gray-300" size={42} />
+              <p className="text-lg font-bold text-gray-600">لا توجد بيانات حضور بعد</p>
+              <p className="mt-2 text-sm text-gray-500">سيظهر سجل حضورك هنا بعد تسجيل حضورك في أولى الحصص.</p>
+            </div>
+          ) : (
+            <>
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full text-right">
+                  <thead className="bg-gray-50 text-sm text-gray-500">
+                    <tr>
+                      <th className="px-6 py-4 font-semibold">تاريخ الحصة</th>
+                      <th className="px-6 py-4 font-semibold">اسم الحصة</th>
+                      <th className="px-6 py-4 font-semibold">الحالة</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {filteredRecords.map((record) => <AttendanceRow key={record.id} record={record} />)}
+                  </tbody>
+                </table>
+              </div>
+              <div className="space-y-3 p-4 md:hidden">
+                {filteredRecords.map((record) => <AttendanceCard key={record.id} record={record} />)}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    </Layout>
+  );
+}
+
+function StatusBadge({ status }: { status: AttendanceStatus }) {
+  const present = status === "present";
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold ${present ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
+      {present ? <CheckCircle2 size={15} /> : <UserX size={15} />}
+      {present ? "حاضر" : "غائب"}
+    </span>
+  );
+}
+
+function AttendanceRow({ record }: { record: AttendanceRecord }) {
+  return <tr className="text-gray-700"><td className="px-6 py-4">{formatDate(record.date)}</td><td className="px-6 py-4 font-semibold">{record.sessionName}</td><td className="px-6 py-4"><StatusBadge status={record.status} /></td></tr>;
+}
+
+function AttendanceCard({ record }: { record: AttendanceRecord }) {
+  return <article className="rounded-xl border border-gray-100 bg-gray-50 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm text-gray-500">{formatDate(record.date)}</p><p className="mt-1 font-bold text-gray-800">{record.sessionName}</p></div><StatusBadge status={record.status} /></div></article>;
+}
