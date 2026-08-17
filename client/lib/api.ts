@@ -1,5 +1,61 @@
 import { supabase } from './supabase';
 
+export interface AttendanceSession {
+  id: string;
+  title: string;
+  session_date: string;
+}
+
+export interface AttendanceRecord {
+  id: string;
+  present: boolean;
+  created_at: string;
+  session: AttendanceSession | null;
+}
+
+export interface AttendanceConfirmation {
+  success: true;
+  session: { title: string; date: string };
+  attendance: { present: true };
+}
+
+export async function authenticatedFetch(path: string, init: RequestInit = {}) {
+  const token = localStorage.getItem("authToken");
+  const headers = new Headers(init.headers);
+  if (!headers.has("Content-Type") && init.body) headers.set("Content-Type", "application/json");
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  return fetch(path, { ...init, headers });
+}
+
+async function parseApiError(response: Response) {
+  const body = await response.json().catch(() => null);
+  throw new Error(body?.error || "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.");
+}
+
+export async function fetchAttendance(): Promise<AttendanceRecord[]> {
+  const response = await authenticatedFetch("/api/attendance");
+  if (!response.ok) await parseApiError(response);
+  return response.json();
+}
+
+export async function verifyAttendanceQr(token: string) {
+  const response = await authenticatedFetch("/api/attendance/verify-qr", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+  if (!response.ok) await parseApiError(response);
+  return response.json() as Promise<{ valid: true }>;
+}
+
+export async function confirmAttendancePin(token: string, pin: string): Promise<AttendanceConfirmation> {
+  const response = await authenticatedFetch("/api/attendance/confirm-pin", {
+    method: "POST",
+    body: JSON.stringify({ token, pin }),
+  });
+  if (!response.ok) await parseApiError(response);
+  return response.json();
+}
+
 // ========================================
 // TYPE DEFINITIONS
 // ========================================

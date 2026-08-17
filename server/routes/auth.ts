@@ -1,5 +1,6 @@
 import { RequestHandler } from "express";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import { createClient } from "@supabase/supabase-js";
 
 function getSupabaseAdminClient() {
@@ -186,7 +187,15 @@ export const handleLogin: RequestHandler = async (req, res) => {
         .eq("id", data.id);
     }
 
-    // Return user data on successful login
+    const jwtSecret = process.env.JWT_SECRET;
+    if (!jwtSecret) {
+      console.error("JWT_SECRET is not configured.");
+      return res.status(500).json({ error: "Server configuration error" });
+    }
+
+    const token = jwt.sign({ user_id: data.id }, jwtSecret, { expiresIn: "12h" });
+
+    // Return the existing user data plus the short-lived access token.
     res.json({
       id: data.id,
       generated_id: data.generated_id,
@@ -194,6 +203,7 @@ export const handleLogin: RequestHandler = async (req, res) => {
       last_name: data.last_name,
       user_phone: data.user_phone,
       gender: data.gender,
+      token,
     });
   } catch (error) {
     console.error("Error logging in:", error);

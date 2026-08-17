@@ -3,6 +3,8 @@ import express from "express";
 import cors from "cors";
 import { handleDemo } from "./routes/demo";
 import { handleRegister, handleLogin, handleGetProfile, handleSavePdfQrCode } from "./routes/auth";
+import { handleConfirmPin, handleGetAttendance, handleVerifyQr } from "./routes/attendance";
+import { requireAuth } from "./middleware/requireAuth";
 
 export function createServer() {
   const app = express();
@@ -25,6 +27,10 @@ export function createServer() {
   app.post("/api/auth/login", handleLogin);
   app.get("/api/auth/profile", handleGetProfile);
   app.post("/api/auth/save-documents", handleSavePdfQrCode);
+
+  app.get("/api/attendance", requireAuth, handleGetAttendance);
+  app.post("/api/attendance/verify-qr", requireAuth, handleVerifyQr);
+  app.post("/api/attendance/confirm-pin", requireAuth, handleConfirmPin);
 
   return app;
 }

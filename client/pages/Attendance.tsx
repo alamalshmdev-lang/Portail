@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
-import { CalendarDays, CheckCircle2, ClipboardCheck, Filter, UserX } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { CalendarDays, CheckCircle2, ClipboardCheck, Filter, Loader2, UserX } from "lucide-react";
 import Layout from "@/components/Layout";
+import { fetchAttendance, type AttendanceRecord as ApiAttendanceRecord } from "@/lib/api";
 
 type AttendanceStatus = "present" | "absent";
 type AttendanceFilter = "all" | AttendanceStatus;
@@ -12,38 +13,50 @@ interface AttendanceRecord {
   status: AttendanceStatus;
 }
 
-const mockAttendance: AttendanceRecord[] = [
-  { id: "1", date: "2026-03-14", sessionName: "الحصة الأسبوعية", status: "present" },
-  { id: "2", date: "2026-03-07", sessionName: "ورشة المهارات الكشفية", status: "present" },
-  { id: "3", date: "2026-02-28", sessionName: "الحصة الأسبوعية", status: "absent" },
-  { id: "4", date: "2026-02-21", sessionName: "نشاط خدمة المجتمع", status: "present" },
-  { id: "5", date: "2026-02-14", sessionName: "الحصة الأسبوعية", status: "present" },
-  { id: "6", date: "2026-02-07", sessionName: "تدريب القيادة", status: "absent" },
-];
-
-const summaryCards = [
-  { label: "إجمالي الحصص", value: "24", icon: CalendarDays, color: "text-purple-600", background: "bg-purple-50" },
-  { label: "الحضور", value: "20", icon: CheckCircle2, color: "text-emerald-600", background: "bg-emerald-50" },
-  { label: "الغياب", value: "4", icon: UserX, color: "text-red-600", background: "bg-red-50" },
-  { label: "نسبة الحضور", value: "83%", icon: ClipboardCheck, color: "text-blue-600", background: "bg-blue-50" },
-];
+function toDisplayRecord(record: ApiAttendanceRecord): AttendanceRecord {
+  return {
+    id: record.id,
+    date: record.session?.session_date || record.created_at.slice(0, 10),
+    sessionName: record.session?.title || "الحصة الكشفية",
+    status: record.present ? "present" : "absent",
+  };
+}
 
 const formatDate = (date: string) =>
   new Intl.DateTimeFormat("ar-MA", { dateStyle: "long" }).format(new Date(`${date}T00:00:00`));
 
 export default function Attendance() {
+  const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [period, setPeriod] = useState("");
   const [filter, setFilter] = useState<AttendanceFilter>("all");
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchAttendance()
+      .then((data) => setRecords(data.map(toDisplayRecord)))
+      .catch((error) => setLoadError(error instanceof Error ? error.message : "تعذر تحميل سجل الحضور."))
+      .finally(() => setIsLoading(false));
+  }, []);
 
   const filteredRecords = useMemo(
     () =>
-      mockAttendance.filter((record) => {
+      records.filter((record) => {
         const matchesPeriod = !period || record.date.startsWith(period);
         const matchesStatus = filter === "all" || record.status === filter;
         return matchesPeriod && matchesStatus;
       }),
-    [filter, period],
+    [filter, period, records],
   );
+
+  const presentCount = records.filter((record) => record.status === "present").length;
+  const absentCount = records.filter((record) => record.status === "absent").length;
+  const summaryCards = [
+    { label: "إجمالي الحصص", value: String(records.length), icon: CalendarDays, color: "text-purple-600", background: "bg-purple-50" },
+    { label: "الحضور", value: String(presentCount), icon: CheckCircle2, color: "text-emerald-600", background: "bg-emerald-50" },
+    { label: "الغياب", value: String(absentCount), icon: UserX, color: "text-red-600", background: "bg-red-50" },
+    { label: "نسبة الحضور", value: records.length ? `${Math.round((presentCount / records.length) * 100)}%` : "0%", icon: ClipboardCheck, color: "text-blue-600", background: "bg-blue-50" },
+  ];
 
   return (
     <Layout>
@@ -103,12 +116,15 @@ export default function Attendance() {
           </div>
         </section>
 
+        {loadError && <div className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{loadError}</div>}
         <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-100">
           <div className="flex items-center justify-between border-b border-gray-100 px-4 py-4 md:px-6">
             <h2 className="text-lg font-bold text-gray-800">سجل الحضور</h2>
             <span className="text-sm text-gray-500">{filteredRecords.length} حصة</span>
           </div>
-          {filteredRecords.length === 0 ? (
+          {isLoading ? (
+            <div className="flex items-center justify-center gap-2 px-6 py-14 text-gray-500"><Loader2 className="animate-spin" size={22} /> جارٍ تحميل سجل الحضور...</div>
+          ) : filteredRecords.length === 0 ? (
             <div className="px-6 py-14 text-center">
               <ClipboardCheck className="mx-auto mb-4 text-gray-300" size={42} />
               <p className="text-lg font-bold text-gray-600">لا توجد بيانات حضور بعد</p>

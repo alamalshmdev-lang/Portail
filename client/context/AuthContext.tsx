@@ -7,13 +7,14 @@ export interface User {
   last_name: string;
   user_phone: string;
   gender: string;
+  token?: string;
 }
 
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (phone: string, generatedId: string) => Promise<void>;
+  login: (firstName: string, lastName: string, generatedId: string, password: string) => Promise<void>;
   logout: () => void;
   setAuthUser: (user: User) => void;
 }
@@ -29,9 +30,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const storedUser = localStorage.getItem("authUser");
     if (storedUser) {
       try {
-        setUser(JSON.parse(storedUser));
+        const parsedUser = JSON.parse(storedUser) as User;
+        setUser(parsedUser);
+        if (parsedUser.token) localStorage.setItem("authToken", parsedUser.token);
       } catch {
         localStorage.removeItem("authUser");
+        localStorage.removeItem("authToken");
       }
     }
     setIsLoading(false);
@@ -53,6 +57,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const userData = await response.json();
       setUser(userData);
       localStorage.setItem("authUser", JSON.stringify(userData));
+      if (userData.token) localStorage.setItem("authToken", userData.token);
       localStorage.setItem("user_generated_id", generatedId);
     } catch (error) {
       throw error;
@@ -62,11 +67,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = () => {
     setUser(null);
     localStorage.removeItem("authUser");
+    localStorage.removeItem("authToken");
   };
 
   const setAuthUser = (userData: User) => {
     setUser(userData);
     localStorage.setItem("authUser", JSON.stringify(userData));
+    if (userData.token) localStorage.setItem("authToken", userData.token);
     localStorage.setItem("user_generated_id", userData.generated_id);
   };
 
