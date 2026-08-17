@@ -2,63 +2,69 @@
 # This file configures the build, deployment, and redirect rules for Netlify
 
 [build]
-  # Build command - compiles both client and server
-  command = "pnpm build"
+  # Build command - only the client build is needed;
+    # Netlify bundles netlify/functions/api.ts itself with esbuild.
+      command = "pnpm build:client"
 
-  # Directory containing the built SPA assets
-  publish = "dist/spa"
+        # Directory containing the built SPA assets
+          publish = "dist/spa"
 
-  # Directory containing server functions
-  functions = "dist/server"
+            # Source folder for Netlify Functions (Netlify bundles this itself,
+              # same as the working "Qada" portal - no separate server build step)
+                functions = "netlify/functions"
 
-  # Node version for the build
-  node_version = "20.x"
+                  # Node version for the build
+                    node_version = "20.x"
 
-# Environment variables
-[build.environment]
-  # These can be overridden in Netlify UI
-  NODE_ENV = "production"
+                    # Environment variables
+                    [build.environment]
+                      # These can be overridden in Netlify UI
+                        NODE_ENV = "production"
 
-# Functions configuration
-[functions]
-  # esbuild is recommended for faster builds
-  node_bundler = "esbuild"
+                        # Functions configuration
+                        [functions]
+                          # esbuild is recommended for faster builds
+                            node_bundler = "esbuild"
+                              external_node_modules = ["express"]
 
-# Rewrite rules for single-page app (SPA)
-# This ensures React Router works correctly
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+                              # API redirects - Routes Express API calls to Netlify Functions
+                              # MUST come before the SPA catch-all below, otherwise /api/* requests
+                              # get served index.html instead of hitting the function.
+                              [[redirects]]
+                                from = "/api/*"
+                                  to = "/.netlify/functions/api/:splat"
+                                    status = 200
+                                      force = true
 
-# Security headers
-[[headers]]
-  for = "/*"
-  [headers.values]
-    X-Content-Type-Options = "nosniff"
-    X-Frame-Options = "SAMEORIGIN"
-    X-XSS-Protection = "1; mode=block"
-    Referrer-Policy = "strict-origin-when-cross-origin"
-    Permissions-Policy = "geolocation=(), microphone=(), camera=()"
+                                      # Rewrite rules for single-page app (SPA)
+                                      # This ensures React Router works correctly
+                                      [[redirects]]
+                                        from = "/*"
+                                          to = "/index.html"
+                                            status = 200
 
-# Cache control for static assets
-[[headers]]
-  for = "/*.{js,css,svg,woff2,png,jpg,jpeg,gif}"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
+                                            # Security headers
+                                            [[headers]]
+                                              for = "/*"
+                                                [headers.values]
+                                                    X-Content-Type-Options = "nosniff"
+                                                        X-Frame-Options = "SAMEORIGIN"
+                                                            X-XSS-Protection = "1; mode=block"
+                                                                Referrer-Policy = "strict-origin-when-cross-origin"
+                                                                    Permissions-Policy = "geolocation=(), microphone=(), camera=()"
 
-# Cache control for index.html (should not be cached)
-[[headers]]
-  for = "/index.html"
-  [headers.values]
-    Cache-Control = "no-cache, no-store, must-revalidate"
+                                                                    # Cache control for static assets
+                                                                    [[headers]]
+                                                                      for = "/*.{js,css,svg,woff2,png,jpg,jpeg,gif}"
+                                                                        [headers.values]
+                                                                            Cache-Control = "public, max-age=31536000, immutable"
 
-# API redirects - Routes Express API calls to Netlify Functions
-[[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/node-build:splat"
-  status = 200
+                                                                            # Cache control for index.html (should not be cached)
+                                                                            [[headers]]
+                                                                              for = "/index.html"
+                                                                                [headers.values]
+                                                                                    Cache-Control = "no-cache, no-store, must-revalidate"
 
-# Success message
-[build.processing]
-  text-compression = true
+                                                                                    # Success message
+                                                                                    [build.processing]
+                                                                                      text-compression = true
