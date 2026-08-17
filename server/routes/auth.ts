@@ -18,6 +18,10 @@ function getSupabaseAdminClient() {
 
 const DOCUMENTS_BUCKET = "reports-pdfs";
 
+function normalizeIdentifier(value: unknown): string {
+  return typeof value === "string" ? value.replace(/\s+/g, "") : "";
+}
+
 function decodeDataUrl(value: unknown, expectedMimeType: string) {
   if (typeof value !== "string") {
     throw new Error("Invalid document data.");
@@ -74,13 +78,17 @@ export const handleRegister: RequestHandler = async (req, res) => {
       password,
     } = req.body;
 
+    const normalizedFirstName = normalizeIdentifier(first_name);
+    const normalizedLastName = normalizeIdentifier(last_name);
+    const normalizedUserPhone = normalizeIdentifier(user_phone);
+
     // Validate required fields
     if (
-      !first_name ||
-      !last_name ||
+      !normalizedFirstName ||
+      !normalizedLastName ||
       !birth_date ||
       !gender ||
-      !user_phone ||
+      !normalizedUserPhone ||
       !patrol_id ||
       !role_id ||
       !password
@@ -93,11 +101,11 @@ export const handleRegister: RequestHandler = async (req, res) => {
       .from("users")
       .insert([
         {
-          first_name,
-          last_name,
+          first_name: normalizedFirstName,
+          last_name: normalizedLastName,
           birth_date,
           gender,
-          user_phone,
+          user_phone: normalizedUserPhone,
           patrol_id,
           role_id,
           is_high_patrol: is_high_patrol || false,
@@ -145,9 +153,12 @@ export const handleRegister: RequestHandler = async (req, res) => {
 export const handleLogin: RequestHandler = async (req, res) => {
   try {
     const { first_name, last_name, generated_id, password } = req.body;
+    const normalizedFirstName = normalizeIdentifier(first_name);
+    const normalizedLastName = normalizeIdentifier(last_name);
+    const normalizedGeneratedId = normalizeIdentifier(generated_id);
 
     // Validate required fields
-    if (!first_name || !last_name || !generated_id || !password) {
+    if (!normalizedFirstName || !normalizedLastName || !normalizedGeneratedId || !password) {
       return res.status(400).json({
         error: "First name, last name, ID, and password are required"
       });
@@ -157,9 +168,9 @@ export const handleLogin: RequestHandler = async (req, res) => {
     const { data, error } = await getSupabaseAdminClient()
       .from("users")
       .select("id, generated_id, first_name, last_name, user_phone, gender, password")
-      .eq("first_name", first_name)
-      .eq("last_name", last_name)
-      .eq("generated_id", generated_id)
+      .eq("first_name", normalizedFirstName)
+      .eq("last_name", normalizedLastName)
+      .eq("generated_id", normalizedGeneratedId)
       .single();
 
     if (error || !data) {
@@ -217,16 +228,16 @@ export const handleLogin: RequestHandler = async (req, res) => {
  */
 export const handleGetProfile: RequestHandler = async (req, res) => {
   try {
-    const { generated_id } = req.query;
+    const normalizedGeneratedId = normalizeIdentifier(req.query.generated_id);
 
-    if (!generated_id || typeof generated_id !== "string") {
+    if (!normalizedGeneratedId) {
       return res.status(400).json({ error: "Generated ID is required" });
     }
 
     const { data, error } = await getSupabaseAdminClient()
       .from("users")
       .select("id, generated_id, first_name, last_name, user_phone, gender")
-      .eq("generated_id", generated_id)
+      .eq("generated_id", normalizedGeneratedId)
       .single();
 
     if (error || !data) {
@@ -260,15 +271,17 @@ export const handleSavePdfQrCode: RequestHandler = async (req, res) => {
       qr_code_url: qrDataUrl,
     } = req.body;
 
-    if (!user_id || !generated_id || !pdfDataUrl || !qrDataUrl) {
+    const normalizedGeneratedId = normalizeIdentifier(generated_id);
+
+    if (!user_id || !normalizedGeneratedId || !pdfDataUrl || !qrDataUrl) {
       return res.status(400).json({ error: "Missing required fields" });
     }
 
     const adminClient = getSupabaseAdminClient();
     await ensureDocumentsBucket(adminClient);
     const bucket = adminClient.storage.from(DOCUMENTS_BUCKET);
-    const pdfPath = `members/${generated_id}/${generated_id}.pdf`;
-    const qrPath = `members/${generated_id}/${generated_id}.png`;
+    const pdfPath = `members/${normalizedGeneratedId}/${normalizedGeneratedId}.pdf`;
+    const qrPath = `members/${normalizedGeneratedId}/${normalizedGeneratedId}.png`;
 
     const { error: pdfUploadError } = await bucket.upload(
       pdfPath,
