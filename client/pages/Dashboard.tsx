@@ -10,8 +10,8 @@ export default function Dashboard() {
         <p className="text-gray-600 mb-8">
           كل الاخبار و الاعلامات ستبث على هده الصفحة 
         </p>
-
-        </div>
+      
+      
       </div>
     </Layout>
   );
