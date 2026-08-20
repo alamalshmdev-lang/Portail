@@ -13,17 +13,32 @@ interface AttendanceRecord {
   status: AttendanceStatus;
 }
 
+function toDateOnly(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
+}
+
 function toDisplayRecord(record: ApiAttendanceRecord): AttendanceRecord {
   return {
     id: record.id,
-    date: record.session?.session_date || record.created_at.slice(0, 10),
+    date: toDateOnly(record.session?.session_date) ?? toDateOnly(record.created_at) ?? "",
     sessionName: record.session?.title || "الحصة الكشفية",
     status: record.present ? "present" : "absent",
   };
 }
 
-const formatDate = (date: string) =>
-  new Intl.DateTimeFormat("ar-MA", { dateStyle: "long" }).format(new Date(`${date}T00:00:00`));
+const formatDate = (date: string) => {
+  const normalizedDate = toDateOnly(date);
+  if (!normalizedDate) return "تاريخ غير متوفر";
+
+  return new Intl.DateTimeFormat("ar-MA", { dateStyle: "long" }).format(
+    new Date(`${normalizedDate}T00:00:00`),
+  );
+};
 
 export default function Attendance() {
   const [records, setRecords] = useState<AttendanceRecord[]>([]);

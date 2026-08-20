@@ -39,7 +39,7 @@ async function findValidChallenge(token: string) {
 
   const { data: session, error: sessionError } = await adminClient
     .from("sessions")
-    .select("id, title, session_date, is_open")
+    .select("id, title, session_date:date_time, is_open")
     .eq("id", challenge.session_id)
     .maybeSingle();
 
@@ -91,7 +91,6 @@ export async function handleConfirmPin(req: Request, res: Response) {
 
     const { error: transactionError } = await result.adminClient.rpc("record_attendance", {
       p_member_id: authenticatedRequest.user_id,
-      p_session_id: result.challenge.session_id,
       p_challenge_id: result.challenge.id,
     });
 
@@ -113,7 +112,7 @@ export async function handleGetAttendance(req: Request, res: Response) {
     const authenticatedRequest = req as unknown as AuthenticatedRequest;
     const { data, error } = await getSupabaseAdminClient()
       .from("attendance")
-      .select("id, present, created_at, session:sessions(id, title, session_date)")
+      .select("id, present, created_at, session:sessions(id, title, session_date:date_time)")
       .eq("member_id", authenticatedRequest.user_id)
       .order("created_at", { ascending: false });
 
